@@ -7,7 +7,9 @@ Protótipo de um site para escritórios de contabilidade fecharem o mês com men
 - **Painel:** mostra, por cliente, documentos que faltam e lançamentos em dúvida.
 - **Documentos:** monta a mensagem de cobrança do que falta.
 - **Extrato:** lê arquivos OFX no próprio navegador, sem enviar nem gravar.
+- **Extrato em PDF:** lê o texto copiado do PDF, confere o saldo e aponta as linhas que não entendeu.
 - **Revisão:** classifica pelo histórico do cliente e separa só os casos duvidosos.
+- **Pergunta ao cliente:** monta a mensagem sobre lançamentos sem identificação.
 - **Exportação:** gera um CSV de lançamentos.
 
 ## Como abrir

@@ -67,13 +67,17 @@ function painel(){
 
 const msg=c=>`Olá, ${c.p}! Tudo bem?\n\nPara fechar o mês de novembro (${c.n}), ainda preciso de:\n${miss(c).map(d=>'- '+d.n).join('\n')}\n\nPode me enviar por aqui? Assim que chegar, eu sigo com o fechamento.\n\nObrigado!`;
 function documentos(c){const f=miss(c);return `<div class="two"><section class="st"><h2>${f.length?`${pl(f.length,'documento falta','documentos faltam')}`:'Todos os documentos chegaram'}</h2><div>${c.docs.map((d,i)=>`<div class="doc"><div>${esc(d.n)}<div class="small ${d.ok?'mute':'warn'}">${d.ok?'Recebido':'Faltando'}</div></div><button data-a="doc" data-i="${i}">${d.ok?'Voltar a faltar':'Marcar recebido'}</button></div>`).join('')}</div>
- <h2>Ler extrato bancário</h2><p class="mute">Abra um arquivo OFX. Ele é lido só neste navegador e não é enviado nem gravado.</p><div class="row"><input type="file" id="ofx" accept=".ofx,.OFX,.txt"><label class="btn pri" for="ofx">Abrir arquivo OFX</label><button data-a="demo">Usar extrato de exemplo</button></div></section>
+ <h2>Ler extrato bancário</h2><p class="mute">Abra um arquivo OFX. Ele é lido só neste navegador e não é enviado nem gravado.</p><div class="row"><input type="file" id="ofx" accept=".ofx,.OFX,.txt"><label class="btn pri" for="ofx">Abrir arquivo OFX</label><button data-a="demo">Usar extrato de exemplo</button></div>
+ <h2>O extrato veio em PDF?</h2><p class="mute"><label for="colar">Abra o PDF, copie o texto do extrato e cole aqui. O site lê as linhas e confere o saldo.</label></p><textarea id="colar" name="extrato" autocomplete="off" spellcheck="false" placeholder="26/11/2026 PIX RECEBIDO 1.840,00 C…"></textarea><div class="row"><button class="pri" data-a="lertxt">Ler texto</button><button data-a="extxt">Colar exemplo</button></div><div id="previa" class="st" aria-live="polite"></div></section>
  <section class="zone">${f.length?`<h2>Mensagem de cobrança</h2><textarea id="msg" aria-label="Mensagem de cobrança">${esc(msg(c))}</textarea><div class="row"><button class="pri" data-a="copymsg">Copiar mensagem</button></div><p class="small mute">Na versão real, o site enviaria a cobrança e um link para o cliente mandar os arquivos.</p>`:`<h2>Nada a cobrar</h2><p>Siga para a revisão dos lançamentos.</p><div><a class="btn pri" href="#c${c.id}-${go(c)}">Continuar</a></div>`}</section></div>`}
 
+const semPista=c=>asks(c).filter(t=>!t.a);
+const pergunta=c=>`Olá, ${c.p}! Tudo bem?\n\nPreciso da sua ajuda para identificar ${semPista(c).length===1?'este lançamento':'estes lançamentos'} no extrato da empresa (${c.n}):\n\n${semPista(c).map((t,i)=>`${i+1}. ${t.d.slice(0,5)}, ${t.v<0?'saída':'entrada'} de ${brl(t.v)}, "${t.m}"`).join('\n')}\n\nMe diga, para cada um, o que foi e se é da empresa ou pessoal. Se tiver nota ou recibo, pode mandar junto.\n\nObrigado!`;
 const opts=a=>`<option value="">Escolha a conta…</option>`+Object.entries(AC).map(([k,n])=>`<option value="${k}" ${+a===+k?'selected':''}>${k} ${n}</option>`).join('');
 function revisao(c){const q=asks(c);
  if(!c.tx.length)return `<div class="zone"><h2>Ainda não há extrato</h2><p>Abra um arquivo OFX em Documentos para começar.</p><div><a class="btn pri" href="#c${c.id}-documentos">Ir para documentos</a></div></div>`;
  return `<section><h2>${q.length?`${pl(q.length,'dúvida','dúvidas')} para decidir`:'Tudo decidido'}</h2>${q.length?`<p class="mute" style="margin:8px 0 18px">Sua resposta vale também para os próximos lançamentos iguais deste cliente.</p>`:`<p style="margin-block:12px"><a class="btn pri" href="#c${c.id}-exportar">Ir para exportação</a></p>`}
+ ${semPista(c).length?`<details class="zone"><summary>Perguntar ao cliente sobre ${pl(semPista(c).length,'lançamento sem pista','lançamentos sem pista')}</summary><textarea id="perg" aria-label="Pergunta ao cliente">${esc(pergunta(c))}</textarea><div><button class="pri" data-a="copyperg">Copiar pergunta</button></div></details>`:''}
  ${q.map(t=>{const sai=t.v<0,val=`<b>${brl(t.v)}</b>`,
   escolha=`<label for="s${t.i}">${sai?'Débito':'Crédito'}</label><select id="s${t.i}" name="conta" autocomplete="off" data-t="${t.i}" aria-describedby="e${t.i}">${opts(t.a)}</select>${val}<span class="erro warn" id="e${t.i}" role="alert"></span>`,
   banco=`<span class="lado">${sai?'Crédito':'Débito'}</span><span class="fixo">${BANK} Banco conta movimento</span>${val}`;
@@ -101,11 +105,45 @@ function draw(){const m=location.hash.match(/^#c(\d)-(\w+)$/),c=m&&S.find(x=>x.i
 const num=s=>{s=s.trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return parseFloat(s)};
 function readOfx(txt){return txt.split(/<STMTTRN>/i).slice(1).map(b=>{const g=k=>(b.match(new RegExp('<'+k+'>([^<\\r\\n]*)','i'))||[,''])[1].trim();const d=g('DTPOSTED');
  return{d:`${d.slice(6,8)}/${d.slice(4,6)}/${d.slice(0,4)}`,m:(g('MEMO')||g('NAME')||'SEM DESCRICAO').replace(/&amp;/g,'&'),v:num(g('TRNAMT')),f:g('FITID')}}).filter(t=>t.v&&/^\d\d\/\d\d\/\d{4}$/.test(t.d))}
-function load(c,txt,real){const all=readOfx(txt),seen=new Set(c.tx.filter(t=>t.f).map(t=>t.f+t.d+t.v)),list=all.filter(t=>!t.f||!seen.has(t.f+t.d+t.v));
- if(!all.length)return toast('Não encontrei lançamentos neste arquivo. Confira se é um OFX.');
+function load(c,all,real){const seen=new Set(c.tx.filter(t=>t.f).map(t=>t.f+t.d+t.v)),list=all.filter(t=>!t.f||!seen.has(t.f+t.d+t.v));
+ if(!all.length)return toast('Nenhum lançamento encontrado. Confira se o arquivo é OFX.');
  if(!list.length)return toast('Este extrato já foi lido. Nada foi duplicado.');
  mark();if(real&&!c.real){c.real=true;c.tx=[];c.rules={}}list.forEach(t=>{if(real)t.real=true});add(c,list);const e=c.docs.find(d=>d.n==='Extrato bancário');if(e)e.ok=true;
  const n=list.filter(t=>t.s==='auto').length;save();location.hash=`c${c.id}-revisao`;draw();toast(`${pl(list.length,'lançamento lido','lançamentos lidos')}, ${n} já ${n===1?'classificado':'classificados'}.`,1)}
+// Lê o texto copiado de um extrato em PDF: data, descrição, valor e, se houver, saldo na mesma linha.
+// O sinal vem de "-", "D" ou "C". Sem marca, é deduzido pelo saldo; se não der, a linha fica para conferência.
+const MOEDA=/([-+−]\s?)?(?:R\$\s?)?([-−])?(\d{1,3}(?:\.\d{3})+|\d+),(\d{2})(?!\d)(?:\s?([DC])\b|\s?([-−])(?=\s|$))?/g;
+function lerTexto(txt){const list=[],ruins=[];let ini=null,fim=null,ant=null;
+ const cent=m=>{const n=+(m[3].replace(/\./g,'')+m[4]),neg=/[-−]/.test((m[1]||'')+(m[2]||'')+(m[6]||''))||m[5]==='D',pos=/\+/.test(m[1]||'')||m[5]==='C';return{n:neg?-n:n,marca:neg||pos}};
+ const ano=(txt.match(/\b\d{2}\/\d{2}\/(20\d{2})\b/)||[,'2026'])[1];
+ for(const l of txt.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)){
+  const ms=[...l.matchAll(MOEDA)];if(!ms.length){if(/^\d{2}\/\d{2}/.test(l))ruins.push(l);continue}
+  const v=ms.map(cent);
+  if(/\bSALDO\b/i.test(l)){const s=v[v.length-1].n;if(ini===null&&!list.length)ini=s;else fim=s;ant=s;continue}
+  const d=l.match(/^(\d{2})\/(\d{2})(?:\/(\d{4}|\d{2}))?\b/);
+  if(!d||+d[1]>31||+d[2]>12){ruins.push(l);continue}
+  const desc=l.slice(d[0].length,ms[0].index).replace(/\s+/g,' ').trim();let x=v[0].n;const s=v.length>1?v[v.length-1].n:null;
+  if(!v[0].marca){if(s!==null&&ant!==null&&Math.abs(s-ant)===Math.abs(x))x=s-ant;else{ruins.push(l);if(s!==null)ant=fim=s;continue}}
+  if(!desc||!x){ruins.push(l);continue}
+  if(s!==null)ant=fim=s;else if(ant!==null)ant+=x;
+  list.push({d:`${d[1]}/${d[2]}/${d[3]?(d[3].length===2?'20'+d[3]:d[3]):ano}`,m:desc,v:x/100})}
+ const soma=list.reduce((a,t)=>a+Math.round(t.v*100),0);
+ return{list,ruins,ini,fim,dif:ini!==null&&fim!==null?fim-ini-soma:null}}
+const EXEMPLO=`25/11/2026 SALDO ANTERIOR 5.210,40
+25/11/2026 PIX RECEBIDO VENDAS 1.840,00 C 7.050,40
+26/11/2026 MOINHO SERRA DISTRIB 3.980,25 D 3.070,15
+27/11/2026 PIX M SOUZA 900,00 D 2.170,15
+30/11/2026 CREDITO CARTAO 6.720,80 C 8.890,95
+SALDO FINAL 8.890,95`;
+let lido=null;
+const sinal=n=>(n<0?'− ':'')+brl(n/100);
+function previa(){const{list,ruins,ini,fim,dif}=lido;
+ const s=dif===null?'<p>Não encontrei saldo inicial e final no texto, então confira os valores antes de adicionar.</p>'
+  :dif?`<p class="warn"><b>O saldo não bate.</b> Diferença de ${sinal(dif)}. Pode faltar uma linha ou haver valor lido errado.</p>`
+  :`<p><b>O saldo bate.</b> Começa em ${sinal(ini)} e termina em ${sinal(fim)}.</p>`;
+ return `<h3>${pl(list.length,'lançamento lido','lançamentos lidos')}</h3>${list.length?s:'<p>Cada linha precisa ter data, descrição e valor, como no exemplo.</p>'}
+ ${ruins.length?`<p class="warn">${pl(ruins.length,'linha não foi entendida e ficou','linhas não foram entendidas e ficaram')} de fora:</p><ul>${ruins.slice(0,8).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${ruins.length>8?`<p>E mais ${ruins.length-8}.</p>`:''}`:''}
+ ${list.length?`<table class="previa"><thead><tr><th>Data</th><th>Descrição</th><th class="r">Valor</th></tr></thead><tbody>${list.map(t=>`<tr><td>${esc(t.d)}</td><td>${esc(t.m)}</td><td class="r">${t.v<0?'−':'+'} ${brl(t.v)}</td></tr>`).join('')}</tbody></table><div><button class="pri" data-a="addtxt">Adicionar ${pl(list.length,'lançamento','lançamentos')}</button></div>`:''}`}
 const DEMO=[['20261127','FIBRA TELECOM',-199.9],['20261127','PIX RECEBIDO VENDAS',1420],['20261130','PAPELARIA CENTRAL',-86.3],['20261130','RENDIMENTO APLICACAO',12.71],['20261130','TARIFA PACOTE',-79.9]].map(([d,m,v],i)=>`<STMTTRN><DTPOSTED>${d}<TRNAMT>${v}<FITID>EX${i}<MEMO>${m}</STMTTRN>`).join('\n');
 const copy=async s=>{try{await navigator.clipboard.writeText(s);toast('Copiado.')}catch{toast('O navegador não deixou copiar. Selecione o texto e copie.')}};
 
@@ -115,9 +153,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  if(a==='reset'){mark();uid=0;S=seed();save();draw();return toast('Exemplo reiniciado.',1)}
  if(a==='doc'){mark();const d=c.docs[b.dataset.i];d.ok=!d.ok;save();draw();return toast(d.ok?`${d.n}: recebido.`:`${d.n}: faltando.`,1)}
  if(a==='copymsg')return copy($('#msg').value);
+ if(a==='copyperg')return copy($('#perg').value);
+ if(a==='extxt'){$('#colar').value=EXEMPLO}
+ if(a==='extxt'||a==='lertxt'){lido=lerTexto($('#colar').value);lido.real=$('#colar').value.trim()!==EXEMPLO;$('#previa').innerHTML=previa();return}
+ if(a==='addtxt')return load(c,lido.list,lido.real);
  if(a==='copycsv')return copy(csv(c));
  if(a==='save'){try{await dl.save({filename:fname(c),data:csv(c)})}catch{toast('O arquivo não foi baixado. Use Copiar CSV.')}return}
- if(a==='demo')return load(c,DEMO,false);
+ if(a==='demo')return load(c,readOfx(DEMO),false);
  if(a==='re'){mark();t.s='ask';t.w='Você pediu para rever este lançamento.';save();draw();return toast('Voltou para a lista de dúvidas.',1)}
  if(a==='out'){mark();t.s='out';t.w='Descartado por você. Não vai para o arquivo.';save();draw();return toast('Lançamento descartado.',1)}
  if(a==='ok'){const v=+$('#s'+t.i).value;if(!v){const x=$('#s'+t.i);x.setAttribute('aria-invalid','true');$('#e'+t.i).textContent='Escolha a conta para confirmar.';x.focus();return}
@@ -127,7 +169,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   save();draw();toast(n?`Confirmado, e aplicado a mais ${n} igual${n>1?'is':''}.`:'Confirmado.',1);const f=app.querySelector('.ask select');if(f)f.focus({preventScroll:true})}
 });
 document.addEventListener('change',async e=>{if(e.target.dataset.t){const t=cur.tx.find(x=>x.i==e.target.dataset.t);t.a=+e.target.value||'';e.target.removeAttribute('aria-invalid');$('#e'+t.i).textContent='';save()}
- if(e.target.id==='ofx'&&e.target.files[0]){const c=cur,b=await e.target.files[0].arrayBuffer();let s;try{s=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{s=new TextDecoder('windows-1252').decode(b)}load(c,s,true)}});
+ if(e.target.id==='ofx'&&e.target.files[0]){const c=cur,b=await e.target.files[0].arrayBuffer();let s;try{s=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{s=new TextDecoder('windows-1252').decode(b)}load(c,readOfx(s),true)}});
 document.addEventListener('input',e=>{if(e.target.id==='q')$('#done').innerHTML=done(cur,e.target.value)});
 addEventListener('hashchange',()=>{draw();scrollTo(0,0)});
 draw();
