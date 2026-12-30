@@ -4,7 +4,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const brl=v=>Math.abs(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const pl=(n,a,b)=>n+' '+(n===1?a:b);
 const BANK=8;
-const AC={15:'Clientes a receber',52:'Fornecedores',61:'Salários a pagar',63:'FGTS a recolher',64:'INSS a recolher',67:'Simples Nacional a recolher',75:'Empréstimos bancários',90:'Lucros distribuídos aos sócios',301:'Energia elétrica',302:'Água e esgoto',303:'Aluguel',304:'Telefone e internet',305:'Manutenção e reparos',306:'Combustível',307:'Tarifas bancárias',308:'Material de uso e consumo',309:'Serviços de terceiros',401:'Receita de vendas e serviços',402:'Rendimentos financeiros'};
+const AC={15:'Clientes a receber',52:'Fornecedores',61:'Salários a pagar',63:'FGTS a recolher',64:'INSS a recolher',67:'Simples Nacional a recolher',75:'Empréstimos bancários',76:'Empréstimos de sócios',90:'Lucros distribuídos aos sócios',301:'Energia elétrica',302:'Água e esgoto',303:'Aluguel',304:'Telefone e internet',305:'Manutenção e reparos',306:'Combustível',307:'Tarifas bancárias',308:'Material de uso e consumo',309:'Serviços de terceiros',401:'Receita de vendas e serviços',402:'Rendimentos financeiros'};
 const WORDS=[[/ENERGIA|ELETRIC|\bLUZ\b/,301],[/SANEAMENTO|AGUA|ESGOTO/,302],[/ALUGUEL|IMOB/,303],[/TELECOM|INTERNET|FIBRA/,304],[/POSTO|COMBUST/,306],[/TARIFA|TAR\b|CESTA/,307],[/FGTS/,63],[/INSS|DARF PREV/,64],[/SIMPLES|\bDAS\b/,67],[/SALARIO|FOLHA/,61],[/RENDIMENTO|APLIC/,402],[/MANUTENC|CONSERTO|REFRIGER/,305],[/EMPREST|FINANC/,75],[/DISTRIB|ATACAD|FORNEC|BOLETO/,52]];
 const key=(m,v)=>(v<0?'-':'+')+m.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\d\W_]+/g,' ').trim();
 // regra: [conta, vezes que já apareceu, valor médio]
@@ -71,17 +71,40 @@ function documentos(c){const f=miss(c);return `<div class="two"><section class="
  <h2>O extrato veio em PDF?</h2><p class="mute"><label for="colar">Abra o PDF, copie o texto do extrato e cole aqui. O site lê as linhas e confere o saldo.</label></p><textarea id="colar" name="extrato" autocomplete="off" spellcheck="false" placeholder="26/11/2026 PIX RECEBIDO 1.840,00 C…"></textarea><div class="row"><button class="pri" data-a="lertxt">Ler texto</button><button data-a="extxt">Colar exemplo</button></div><div id="previa" class="st" aria-live="polite"></div></section>
  <section class="zone">${f.length?`<h2>Mensagem de cobrança</h2><textarea id="msg" aria-label="Mensagem de cobrança">${esc(msg(c))}</textarea><div class="row"><button class="pri" data-a="copymsg">Copiar mensagem</button></div><p class="small mute">Na versão real, o site enviaria a cobrança e um link para o cliente mandar os arquivos.</p>`:`<h2>Nada a cobrar</h2><p>Siga para a revisão dos lançamentos.</p><div><a class="btn pri" href="#c${c.id}-${go(c)}">Continuar</a></div>`}</section></div>`}
 
-const semPista=c=>asks(c).filter(t=>!t.a);
+const semPista=c=>asks(c).filter(t=>!t.a&&!t.r);
 const pergunta=c=>`Olá, ${c.p}! Tudo bem?\n\nPreciso da sua ajuda para identificar ${semPista(c).length===1?'este lançamento':'estes lançamentos'} no extrato da empresa (${c.n}):\n\n${semPista(c).map((t,i)=>`${i+1}. ${t.d.slice(0,5)}, ${t.v<0?'saída':'entrada'} de ${brl(t.v)}, "${t.m}"`).join('\n')}\n\nMe diga, para cada um, o que foi e se é da empresa ou pessoal. Se tiver nota ou recibo, pode mandar junto.\n\nObrigado!`;
 const opts=a=>`<option value="">Escolha a conta…</option>`+Object.entries(AC).map(([k,n])=>`<option value="${k}" ${+a===+k?'selected':''}>${k} ${n}</option>`).join('');
+// Tela do cliente: lançamentos iguais viram uma pergunta só. A resposta sugere a conta; quem confirma é o contador.
+const RESP={sai:[['Compra de mercadoria',52],['Serviço prestado à empresa',309],['Conserto ou manutenção',305],['Gasto pessoal ou retirada do sócio',90],['Outra coisa','']],
+ ent:[['Venda ou serviço',401],['Cliente pagou conta atrasada',15],['Dinheiro que o sócio colocou',76],['Empréstimo do banco',75],['Outra coisa','']]};
+const grupos=c=>{const g={};for(const t of semPista(c))(g[key(t.m,t.v)]??=[]).push(t);return Object.values(g)};
+function cliente(c){const g=grupos(c);
+ return `<p class="aviso">Esta é a tela que o cliente abriria no celular. <a href="#c${c.id}-revisao">Voltar ao escritório</a></p>
+ <form id="resp" class="cel">${!g.length?`<h1>Tudo respondido</h1><p>Obrigado, ${esc(c.p)}! Não há mais nada para você responder agora.</p>`:`<div class="st"><h1>${esc(c.p)}, o que foi isto?</h1><p>Seu contador encontrou ${pl(g.length,'movimento','movimentos')} no extrato da ${esc(c.n)} que só você sabe explicar.</p></div>
+ ${g.map(l=>{const t=l[0],i=t.i,d=t.dr||{};return `<fieldset data-g="${i}"><legend>${t.v<0?'Saíram':'Entraram'} ${brl(t.v)}${l.length>1?` <small>${l.length} vezes</small>`:''}</legend><p class="mute">${esc(t.m)}, ${l.length>1?'nos dias':'no dia'} ${l.map(x=>esc(x.d.slice(0,5))).join(' e ')}</p>
+ ${RESP[t.v<0?'sai':'ent'].map(([n],k)=>`<label class="op"><input type="radio" name="o${i}" value="${k}" ${d.o===k?'checked':''}><span>${n}</span></label>`).join('')}
+ <label class="small mute" for="n${i}">Quer explicar melhor? (opcional)</label><input type="text" id="n${i}" name="n${i}" autocomplete="off" maxlength="200" value="${esc(d.n||'')}">
+ <div class="anexo"><input type="file" id="f${i}" accept="image/*,.pdf"><label class="btn" for="f${i}">${d.f?'Trocar recibo':'Anexar recibo'}</label> <span class="small mute">${esc(d.f||'')}</span></div></fieldset>`}).join('')}
+ <button class="pri" type="submit">Enviar respostas</button><p class="erro warn" id="eresp" role="alert"></p><p class="small mute">Neste protótipo, nada sai do seu navegador. Do recibo, guardamos só o nome do arquivo.</p>`}</form>`}
+function rascunho(fs){const i=+fs.dataset.g,o=fs.querySelector('input[type=radio]:checked'),f=$('#f'+i).files[0],t=cur.tx.find(x=>x.i===i);
+ t.dr={o:o?+o.value:null,n:$('#n'+i).value.trim(),f:f?f.name:t.dr?.f||''};save();return t}
+document.addEventListener('submit',e=>{if(e.target.id!=='resp')return;e.preventDefault();const c=cur,fs=[...e.target.querySelectorAll('fieldset')],ts=fs.map(rascunho);
+ const falta=ts.findIndex(t=>t.dr.o===4&&!t.dr.n);
+ if(falta>=0){$('#eresp').textContent='Você marcou “Outra coisa”. Explique com poucas palavras o que foi.';return $('#n'+ts[falta].i).focus()}
+ const ok=ts.filter(t=>t.dr.o!==null);if(!ok.length){$('#eresp').textContent='Escolha uma resposta em pelo menos um movimento.';return}
+ const gs=grupos(c);mark();
+ for(const t of ok){const[n,a]=RESP[t.v<0?'sai':'ent'][t.dr.o],{n:nota,f}=t.dr;for(const x of gs.find(l=>l.includes(t))){x.r={o:n,n:nota,f};x.a=a;delete x.dr}}
+ save();draw();scrollTo(0,0);toast(`${pl(ok.length,'resposta enviada','respostas enviadas')} ao contador.`,1)});
+const resposta=t=>t.r?`${t.r.o}${t.r.n?`: “${t.r.n}”`:''}${t.r.f?`. Recibo: ${t.r.f}`:''}`:'';
+
 function revisao(c){const q=asks(c);
  if(!c.tx.length)return `<div class="zone"><h2>Ainda não há extrato</h2><p>Abra um arquivo OFX em Documentos para começar.</p><div><a class="btn pri" href="#c${c.id}-documentos">Ir para documentos</a></div></div>`;
  return `<section><h2>${q.length?`${pl(q.length,'dúvida','dúvidas')} para decidir`:'Tudo decidido'}</h2>${q.length?`<p class="mute" style="margin:8px 0 18px">Sua resposta vale também para os próximos lançamentos iguais deste cliente.</p>`:`<p style="margin-block:12px"><a class="btn pri" href="#c${c.id}-exportar">Ir para exportação</a></p>`}
- ${semPista(c).length?`<details class="zone"><summary>Perguntar ao cliente sobre ${pl(semPista(c).length,'lançamento sem pista','lançamentos sem pista')}</summary><textarea id="perg" aria-label="Pergunta ao cliente">${esc(pergunta(c))}</textarea><div><button class="pri" data-a="copyperg">Copiar pergunta</button></div></details>`:''}
+ ${semPista(c).length?`<details class="zone"><summary>Perguntar ao cliente sobre ${pl(semPista(c).length,'lançamento sem pista','lançamentos sem pista')}</summary><textarea id="perg" aria-label="Pergunta ao cliente">${esc(pergunta(c))}</textarea><div><button class="pri" data-a="copyperg">Copiar pergunta</button> <a class="btn" href="#r${c.id}">Ver a tela do cliente</a></div><p class="small mute" style="margin-top:12px">Na versão real, a mensagem levaria um link para essa tela.</p></details>`:''}
  ${q.map(t=>{const sai=t.v<0,val=`<b>${brl(t.v)}</b>`,
   escolha=`<label for="s${t.i}">${sai?'Débito':'Crédito'}</label><select id="s${t.i}" name="conta" autocomplete="off" data-t="${t.i}" aria-describedby="e${t.i}">${opts(t.a)}</select>${val}<span class="erro warn" id="e${t.i}" role="alert"></span>`,
   banco=`<span class="lado">${sai?'Crédito':'Débito'}</span><span class="fixo">${BANK} Banco conta movimento</span>${val}`;
-  return `<article class="ask"><div class="oq"><h3>${esc(t.m)}</h3><div class="mute">${esc(t.d)}, ${sai?'saída':'entrada'}</div><p>${esc(t.w)}</p></div>
+  return `<article class="ask"><div class="oq"><h3>${esc(t.m)}</h3><div class="mute">${esc(t.d)}, ${sai?'saída':'entrada'}</div>${t.r?`<p class="dec"><b>O cliente respondeu:</b> ${esc(resposta(t))}</p>`:`<p>${esc(t.w)}</p>`}</div>
   <div class="razonete"><div>${sai?escolha:banco}</div><div>${sai?banco:escolha}</div></div>
   <div class="acoes"><button class="pri" data-a="ok" data-t="${t.i}">Confirmar</button><button data-a="out" data-t="${t.i}">Descartar</button></div></article>`}).join('')}</section>
  <section class="st"><div class="row sp"><h2>Já classificados</h2><div style="flex:0 1 300px"><input type="search" id="q" name="busca" autocomplete="off" placeholder="Ex.: energia…" aria-label="Buscar lançamento"></div></div><div id="done">${done(c,'')}</div></section>`}
@@ -99,7 +122,8 @@ function exportar(c){const q=asks(c).length,l=live(c),f=miss(c);
  <section class="zone"><h2>Para entrar no Questor</h2><p>O Questor lê o CSV junto com um arquivo de layout .NLI. A ordem das colunas abaixo é uma proposta e precisa ser acertada com esse layout antes do uso real. Os códigos de conta também são fictícios.</p></section></div><pre tabindex="0">${esc(csv(c))}</pre>`}
 
 const T={documentos,revisao,exportar};let cur=null;
-function draw(){const m=location.hash.match(/^#c(\d)-(\w+)$/),c=m&&S.find(x=>x.id==m[1]),t=c&&T[m[2]]?m[2]:null;cur=t?c:null;
+function draw(){const rc=location.hash.match(/^#r(\d)$/),cr=rc&&S.find(x=>x.id==rc[1]);if(cr){cur=cr;app.innerHTML=cliente(cr);return}
+ const m=location.hash.match(/^#c(\d)-(\w+)$/),c=m&&S.find(x=>x.id==m[1]),t=c&&T[m[2]]?m[2]:null;cur=t?c:null;
  app.innerHTML=t?`<div class="st"><a class="volta" href="#painel">Todos os clientes</a><h1>${esc(c.n)}</h1></div><nav class="tabs" aria-label="Etapas">${[['documentos','Documentos',miss(c).length],['revisao','Revisão',asks(c).length],['exportar','Exportar',0]].map(([k,n,x])=>`<a href="#c${c.id}-${k}" ${k===t?'aria-current="page"':''}>${n}${x?` (${x})`:''}</a>`).join('')}</nav>${T[t](c)}`:painel()}
 
 const num=s=>{s=s.trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return parseFloat(s)};
@@ -163,12 +187,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  if(a==='re'){mark();t.s='ask';t.w='Você pediu para rever este lançamento.';save();draw();return toast('Voltou para a lista de dúvidas.',1)}
  if(a==='out'){mark();t.s='out';t.w='Descartado por você. Não vai para o arquivo.';save();draw();return toast('Lançamento descartado.',1)}
  if(a==='ok'){const v=+$('#s'+t.i).value;if(!v){const x=$('#s'+t.i);x.setAttribute('aria-invalid','true');$('#e'+t.i).textContent='Escolha a conta para confirmar.';x.focus();return}
-  mark();const k=key(t.m,t.v),r=c.rules[k],fresh=!r;t.a=v;t.s='ok';t.w='Decidido por você.';
+  mark();const k=key(t.m,t.v),r=c.rules[k],fresh=!r;t.a=v;t.s='ok';t.w=t.r?`Decidido por você. O cliente respondeu: ${resposta(t)}`:'Decidido por você.';
   c.rules[k]=[v,(r&&r[0]===v?r[1]:0)+1,r&&r[0]===v?r[2]:Math.abs(t.v)];let n=0;
   if(fresh)for(const o of asks(c))if(key(o.m,o.v)===k){const z=classify(c,o);if(z.s==='auto'){o.a=v;o.s='ok';o.w='Mesma decisão que você tomou em outro igual.';n++}}
   save();draw();toast(n?`Confirmado, e aplicado a mais ${n} igual${n>1?'is':''}.`:'Confirmado.',1);const f=app.querySelector('.ask select');if(f)f.focus({preventScroll:true})}
 });
-document.addEventListener('change',async e=>{if(e.target.dataset.t){const t=cur.tx.find(x=>x.i==e.target.dataset.t);t.a=+e.target.value||'';e.target.removeAttribute('aria-invalid');$('#e'+t.i).textContent='';save()}
+document.addEventListener('change',async e=>{const fs=e.target.closest('fieldset[data-g]');if(fs){const t=rascunho(fs);$('#eresp').textContent='';if(e.target.type==='file'){fs.querySelector('.anexo span').textContent=t.dr.f;fs.querySelector('.anexo label').textContent='Trocar recibo'}return}
+ if(e.target.dataset.t){const t=cur.tx.find(x=>x.i==e.target.dataset.t);t.a=+e.target.value||'';e.target.removeAttribute('aria-invalid');$('#e'+t.i).textContent='';save()}
  if(e.target.id==='ofx'&&e.target.files[0]){const c=cur,b=await e.target.files[0].arrayBuffer();let s;try{s=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{s=new TextDecoder('windows-1252').decode(b)}load(c,readOfx(s),true)}});
 document.addEventListener('input',e=>{if(e.target.id==='q')$('#done').innerHTML=done(cur,e.target.value)});
 addEventListener('hashchange',()=>{draw();scrollTo(0,0)});

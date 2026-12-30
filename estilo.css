@@ -35,7 +35,7 @@ button:hover,.btn:hover{background:var(--faixa);border-color:var(--ink)}
 .pri:hover{background:light-dark(#1b5a45,#1c6546);color:#fff}
 .txt{border:0;background:none;color:var(--link);padding-inline:6px;text-decoration:underline;text-underline-offset:3px}
 :focus-visible{outline:3px solid var(--azul);outline-offset:2px}
-select,input[type=search],textarea{width:100%;min-height:44px;font-size:16px;padding:8px 10px;border:1px solid var(--mute);border-radius:3px;background-color:var(--bg);color:var(--ink)}
+select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;font-size:16px;padding:8px 10px;border:1px solid var(--mute);border-radius:3px;background-color:var(--bg);color:var(--ink)}
 select[aria-invalid]{border-color:var(--verm);box-shadow:0 0 0 1px var(--verm)}
 textarea{min-height:230px}
 
@@ -81,6 +81,17 @@ pre{overflow:auto;margin:0;padding:18px;font-size:14px;line-height:24px;max-heig
 
 ul{margin:0;padding-left:20px;overflow-wrap:anywhere}
 summary{cursor:pointer;font-weight:500;min-height:44px;padding-block:10px;margin-block:-14px}details[open] summary{margin-bottom:0}details textarea{margin-bottom:12px}
+
+/* tela do cliente */
+.aviso{background:var(--faixa);padding:10px 16px;max-width:none}.aviso a{color:var(--link)}
+.cel{display:grid;gap:24px;width:100%;max-width:480px;margin:auto}.cel h1{font-size:36px}
+fieldset{border:0;border-top:3px solid var(--ink);margin:0;padding:14px 0 0;display:grid;gap:8px}
+legend{float:left;font:600 28px/1.1 var(--cond);padding:0}legend small{font-size:18px;color:var(--mute)}
+.op{display:flex;gap:12px;align-items:center;min-height:50px;padding:10px 14px;border:1px solid var(--mute);border-radius:3px;cursor:pointer;touch-action:manipulation}
+.op:hover{background:var(--faixa)}.op input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--azul)}
+.op:has(:checked){border-color:var(--azul);box-shadow:0 0 0 1px var(--azul);font-weight:500}
+.anexo{position:relative;display:flex;flex-wrap:wrap;gap:10px;align-items:center;overflow-wrap:anywhere}
+.cel>.pri{min-height:52px;font-size:18px}
 
 #toast{position:fixed;inset:auto 16px max(16px,env(safe-area-inset-bottom));margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);padding:8px 10px 8px 16px;border-radius:3px;display:flex;gap:12px;align-items:center;min-height:60px}
 #toast button{background:none;color:inherit;border-color:currentColor}

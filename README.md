@@ -10,6 +10,7 @@ Protótipo de um site para escritórios de contabilidade fecharem o mês com men
 - **Extrato em PDF:** lê o texto copiado do PDF, confere o saldo e aponta as linhas que não entendeu.
 - **Revisão:** classifica pelo histórico do cliente e separa só os casos duvidosos.
 - **Pergunta ao cliente:** monta a mensagem sobre lançamentos sem identificação.
+- **Tela do cliente:** o cliente explica cada movimento pelo celular, e a resposta vira sugestão de conta para o contador confirmar. Simulada no mesmo navegador.
 - **Exportação:** gera um CSV de lançamentos.
 
 ## Como abrir
