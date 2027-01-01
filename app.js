@@ -4,7 +4,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const brl=v=>Math.abs(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const pl=(n,a,b)=>n+' '+(n===1?a:b);
 const BANK=8;
-const AC={15:'Clientes a receber',52:'Fornecedores',61:'Salários a pagar',63:'FGTS a recolher',64:'INSS a recolher',67:'Simples Nacional a recolher',75:'Empréstimos bancários',76:'Empréstimos de sócios',90:'Lucros distribuídos aos sócios',301:'Energia elétrica',302:'Água e esgoto',303:'Aluguel',304:'Telefone e internet',305:'Manutenção e reparos',306:'Combustível',307:'Tarifas bancárias',308:'Material de uso e consumo',309:'Serviços de terceiros',401:'Receita de vendas e serviços',402:'Rendimentos financeiros'};
+const AC={15:'Clientes a receber',52:'Fornecedores',61:'Salários a pagar',63:'FGTS a recolher',64:'INSS a recolher',67:'Simples Nacional a recolher',75:'Empréstimos bancários',76:'Empréstimos de sócios',90:'Lucros distribuídos aos sócios',301:'Energia elétrica',302:'Água e esgoto',303:'Aluguel',304:'Telefone e internet',305:'Manutenção e reparos',306:'Combustível',307:'Tarifas bancárias',308:'Material de uso e consumo',309:'Serviços de terceiros',310:'Juros e multas pagos',311:'Taxas de cartão',401:'Receita de vendas e serviços',402:'Rendimentos financeiros',403:'Juros e multas recebidos'};
 const WORDS=[[/ENERGIA|ELETRIC|\bLUZ\b/,301],[/SANEAMENTO|AGUA|ESGOTO/,302],[/ALUGUEL|IMOB/,303],[/TELECOM|INTERNET|FIBRA/,304],[/POSTO|COMBUST/,306],[/TARIFA|TAR\b|CESTA/,307],[/FGTS/,63],[/INSS|DARF PREV/,64],[/SIMPLES|\bDAS\b/,67],[/SALARIO|FOLHA/,61],[/RENDIMENTO|APLIC/,402],[/MANUTENC|CONSERTO|REFRIGER/,305],[/EMPREST|FINANC/,75],[/DISTRIB|ATACAD|FORNEC|BOLETO/,52]];
 const key=(m,v)=>(v<0?'-':'+')+m.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\d\W_]+/g,' ').trim();
 // regra: [conta, vezes que já apareceu, valor médio]
@@ -16,7 +16,7 @@ const seed=()=>[
  raw:[['03','PIX RECEBIDO VENDAS',2340.5],['05','CREDITO CARTAO',7120.33],['05','SALARIOS FOLHA',-9840],['06','MOINHO SERRA DISTRIB',-4115.8],['10','ALUGUEL IMOB CENTRAL',-4200],['10','PIX JOAO P SILVA',-650],['12','ENERGIA ELETRICA',-4812.44],['13','CREDITO CARTAO',6884.1],['17','REFRIGERACAO POLO SUL',-1280],['19','FGTS DIGITAL',-787.2],['19','DAS SIMPLES NACIONAL',-2911.06],['24','PIX JOAO P SILVA',-650],['26','PIX RECEBIDO VENDAS',1985],['30','TARIFA PACOTE',-79.9]]},
 {id:2,n:'Oficina Rota Sul',p:'Carlos',docs:D(['Extrato bancário',1],['Notas de entrada',1],['Notas de serviço',1]),
  rules:R({'+PIX RECEBIDO SERVICO':[401,41,880],'-AUTOPECAS NORTE':[52,26,1450],'-FIBRA TELECOM':[304,11,189.9],'-TARIFA PACOTE':[307,11,64.5],'-DAS SIMPLES NACIONAL':[67,11,1620],'-POSTO AVENIDA':[306,19,310]}),
- raw:[['03','PIX RECEBIDO SERVICO',920],['04','AUTOPECAS NORTE',-1388.7],['10','FIBRA TELECOM',-189.9],['12','PIX RECEBIDO SERVICO',1150],['13','POSTO AVENIDA',-295.4],['16','AUTOPECAS NORTE',-1612.35],['16','AUTOPECAS NORTE',-1612.35],['19','DAS SIMPLES NACIONAL',-1588.9],['25','TED RECEBIDA R MENDES',8000],['30','TARIFA PACOTE',-64.5]]},
+ raw:[['03','PIX RECEBIDO SERVICO',920],['04','AUTOPECAS NORTE',-1388.7],['10','FIBRA TELECOM',-189.9],['12','PIX RECEBIDO SERVICO',1150],['13','POSTO AVENIDA',-295.4],['16','AUTOPECAS NORTE',-1612.35],['16','AUTOPECAS NORTE',-1612.35],['19','DAS SIMPLES NACIONAL',-1588.9],['24','BOLETO TINTAS SUL COM JUROS',-1050],['25','TED RECEBIDA R MENDES',8000],['30','TARIFA PACOTE',-64.5]]},
 {id:3,n:'Clínica Bem Viver',p:'Renata',docs:D(['Extrato bancário',1],['Notas de serviço',1],['Repasse de convênios',0],['Folha de ponto',0]),
  rules:R({'+REPASSE CONVENIO VIDA':[15,20,15400],'-SALARIOS FOLHA':[61,11,18900],'-MATERIAL HOSPITALAR LTDA':[52,14,3200],'-RETIRADA SOCIOS':[90,11,12000],'-TARIFA PACOTE':[307,11,98]}),
  raw:[['05','SALARIOS FOLHA',-19120],['06','REPASSE CONVENIO VIDA',15980.25],['11','MATERIAL HOSPITALAR LTDA',-3044.6],['16','CONSERTO AR CONDICIONADO',-740],['18','RETIRADA SOCIOS',-12000],['24','REPASSE CONVENIO VIDA',14210.9],['30','TARIFA PACOTE',-98]]},
@@ -56,9 +56,11 @@ const conta=c=>{const l=live(c),n=s=>l.filter(t=>t.s===s).length;return{l,A:n('a
 function marcas(c){const{l,A,O,Q}=conta(c),alt=`${A} automáticos, ${O} decididos, ${Q} em dúvida`;
  if(!l.length)return '<div class="marcas vazio"></div>';
  return `<div class="marcas" role="img" aria-label="${alt}">${l.length>60?[['auto',A],['ok',O],['ask',Q]].map(([k,n])=>`<i class="m-${k}" style="flex:${n} 1 0;max-width:none"></i>`).join(''):l.map(t=>`<i class="m-${t.s}"></i>`).join('')}</div>`}
+let minutos=1;try{minutos=+localStorage.getItem('confere-min')||1}catch{}
+const tempo=n=>{const m=Math.round(n*minutos),h=Math.floor(m/60);return h?`${pl(h,'hora','horas')}${m%60?` e ${pl(m%60,'minuto','minutos')}`:''}`:pl(m,'minuto','minutos')};
 function painel(){
  const all=S.flatMap(live),n=all.length,a=all.filter(t=>t.s==='auto').length,q=all.filter(t=>t.s==='ask').length,o=n-a-q,m=S.reduce((s,c)=>s+miss(c).length,0);
- return `<section class="topo"><h1>${q?`${pl(q,'lançamento espera','lançamentos esperam')} sua decisão`:'Nenhum lançamento espera decisão'}</h1><p class="mute">Cada marca abaixo é um lançamento do mês. O que o site já conhecia do cliente foi classificado. Em vermelho, o que só você pode resolver.</p></section>
+ return `<section class="topo"><h1>${q?`${pl(q,'lançamento espera','lançamentos esperam')} sua decisão`:'Nenhum lançamento espera decisão'}</h1><p class="mute">Cada marca abaixo é um lançamento do mês. O que o site já conhecia do cliente foi classificado. Em vermelho, o que só você pode resolver.</p>${n?`<p class="ganho"><b>${Math.round(a/n*100)}% classificado sozinho.</b> Se à mão você leva <input type="number" id="min" name="min" min="0.1" max="60" step="any" inputmode="decimal" autocomplete="off" value="${minutos}" aria-label="Minutos por lançamento"> min por lançamento, são <b id="ganho" data-n="${a}">${tempo(a)}</b> a menos neste mês.</p>`:''}</section>
  <section class="lista"><div class="cl cab"><span>Cliente</span><span>Documentos</span><span>Lançamentos de novembro</span><span></span></div>${S.map(c=>{const{l,A,O,Q}=conta(c),d=miss(c).length;
  return `<div class="cl"><h2>${esc(c.n)}</h2><div class="d ${d?'warn':'mute'}">${d?pl(d,'falta','faltam'):'Completos'}</div>
  <div class="bw">${marcas(c)}<div class="small mute">${l.length?[A&&pl(A,'automático','automáticos'),O&&`<span class="dec">${pl(O,'decidido','decididos')}</span>`,Q&&`<span class="warn">${Q} em dúvida</span>`].filter(Boolean).join(', '):'O extrato ainda não chegou'}</div></div>
@@ -71,7 +73,7 @@ function documentos(c){const f=miss(c);return `<div class="two"><section class="
  <h2>O extrato veio em PDF?</h2><p class="mute"><label for="colar">Abra o PDF, copie o texto do extrato e cole aqui. O site lê as linhas e confere o saldo.</label></p><textarea id="colar" name="extrato" autocomplete="off" spellcheck="false" placeholder="26/11/2026 PIX RECEBIDO 1.840,00 C…"></textarea><div class="row"><button class="pri" data-a="lertxt">Ler texto</button><button data-a="extxt">Colar exemplo</button></div><div id="previa" class="st" aria-live="polite"></div></section>
  <section class="zone">${f.length?`<h2>Mensagem de cobrança</h2><textarea id="msg" aria-label="Mensagem de cobrança">${esc(msg(c))}</textarea><div class="row"><button class="pri" data-a="copymsg">Copiar mensagem</button></div><p class="small mute">Na versão real, o site enviaria a cobrança e um link para o cliente mandar os arquivos.</p>`:`<h2>Nada a cobrar</h2><p>Siga para a revisão dos lançamentos.</p><div><a class="btn pri" href="#c${c.id}-${go(c)}">Continuar</a></div>`}</section></div>`}
 
-const semPista=c=>asks(c).filter(t=>!t.a&&!t.r);
+const semPista=c=>asks(c).filter(t=>!t.a&&!t.r&&!t.sp);
 const pergunta=c=>`Olá, ${c.p}! Tudo bem?\n\nPreciso da sua ajuda para identificar ${semPista(c).length===1?'este lançamento':'estes lançamentos'} no extrato da empresa (${c.n}):\n\n${semPista(c).map((t,i)=>`${i+1}. ${t.d.slice(0,5)}, ${t.v<0?'saída':'entrada'} de ${brl(t.v)}, "${t.m}"`).join('\n')}\n\nMe diga, para cada um, o que foi e se é da empresa ou pessoal. Se tiver nota ou recibo, pode mandar junto.\n\nObrigado!`;
 const opts=a=>`<option value="">Escolha a conta…</option>`+Object.entries(AC).map(([k,n])=>`<option value="${k}" ${+a===+k?'selected':''}>${k} ${n}</option>`).join('');
 // Tela do cliente: lançamentos iguais viram uma pergunta só. A resposta sugere a conta; quem confirma é o contador.
@@ -95,6 +97,13 @@ document.addEventListener('submit',e=>{if(e.target.id!=='resp')return;e.preventD
  const gs=grupos(c);mark();
  for(const t of ok){const[n,a]=RESP[t.v<0?'sai':'ent'][t.dr.o],{n:nota,f}=t.dr;for(const x of gs.find(l=>l.includes(t))){x.r={o:n,n:nota,f};x.a=a;delete x.dr}}
  save();draw();scrollTo(0,0);toast(`${pl(ok.length,'resposta enviada','respostas enviadas')} ao contador.`,1)});
+// Divisão: t.sp é o rascunho em edição; t.p são as partes confirmadas [conta, valor].
+const partes=t=>t.p||[[t.a,Math.abs(t.v)]];
+const contas=t=>partes(t).map(([a,v])=>`${a} ${AC[a]}${t.p?`: ${brl(v)}`:''}`);
+const cents=s=>{const n=/^\s*(\d{1,3}(\.\d{3})+|\d+)([,.]\d{1,2})?\s*$/.test(s)?num(/,/.test(s)||/\.\d{3}(\.|$)/.test(s.trim())?s.replace(/\./g,''):s):NaN;return Math.round(n*100)};
+const resto=t=>Math.round(Math.abs(t.v)*100)-t.sp.reduce((s,p)=>s+(cents(p.v)||0),0);
+const falta=t=>{const f=resto(t);return f?`${f>0?'Faltam':'Passou'} ${brl(f/100)}`:'Soma certa'};
+const dividir=t=>`${t.sp.map((p,k)=>`<div class="parte"><select id="p${t.i}-${k}" name="conta" autocomplete="off" aria-label="Conta da parte ${k+1}" data-pa="${t.i}-${k}">${opts(p.a)}</select><input type="text" id="v${t.i}-${k}" name="valor" inputmode="decimal" autocomplete="off" aria-label="Valor da parte ${k+1}" placeholder="0,00" data-pv="${t.i}-${k}" value="${esc(p.v)}">${t.sp.length>2?`<button class="txt" data-a="menos" data-t="${t.i}" data-k="${k}">Tirar<span class="sr"> parte ${k+1}</span></button>`:''}</div>`).join('')}<div class="row sp"><button class="txt" data-a="mais" data-t="${t.i}">Mais uma parte</button><span id="falta${t.i}" aria-live="polite">${falta(t)}</span></div>`;
 const resposta=t=>t.r?`${t.r.o}${t.r.n?`: “${t.r.n}”`:''}${t.r.f?`. Recibo: ${t.r.f}`:''}`:'';
 
 function revisao(c){const q=asks(c);
@@ -102,23 +111,23 @@ function revisao(c){const q=asks(c);
  return `<section><h2>${q.length?`${pl(q.length,'dúvida','dúvidas')} para decidir`:'Tudo decidido'}</h2>${q.length?`<p class="mute" style="margin:8px 0 18px">Sua resposta vale também para os próximos lançamentos iguais deste cliente.</p>`:`<p style="margin-block:12px"><a class="btn pri" href="#c${c.id}-exportar">Ir para exportação</a></p>`}
  ${semPista(c).length?`<details class="zone"><summary>Perguntar ao cliente sobre ${pl(semPista(c).length,'lançamento sem pista','lançamentos sem pista')}</summary><textarea id="perg" aria-label="Pergunta ao cliente">${esc(pergunta(c))}</textarea><div><button class="pri" data-a="copyperg">Copiar pergunta</button> <a class="btn" href="#r${c.id}">Ver a tela do cliente</a></div><p class="small mute" style="margin-top:12px">Na versão real, a mensagem levaria um link para essa tela.</p></details>`:''}
  ${q.map(t=>{const sai=t.v<0,val=`<b>${brl(t.v)}</b>`,
-  escolha=`<label for="s${t.i}">${sai?'Débito':'Crédito'}</label><select id="s${t.i}" name="conta" autocomplete="off" data-t="${t.i}" aria-describedby="e${t.i}">${opts(t.a)}</select>${val}<span class="erro warn" id="e${t.i}" role="alert"></span>`,
+  escolha=t.sp?`<span class="lado">${sai?'Débito':'Crédito'}</span>${dividir(t)}<span class="erro warn" id="e${t.i}" role="alert"></span>`:`<label for="s${t.i}">${sai?'Débito':'Crédito'}</label><select id="s${t.i}" name="conta" autocomplete="off" data-t="${t.i}" aria-describedby="e${t.i}">${opts(t.a)}</select>${val}<span class="erro warn" id="e${t.i}" role="alert"></span>`,
   banco=`<span class="lado">${sai?'Crédito':'Débito'}</span><span class="fixo">${BANK} Banco conta movimento</span>${val}`;
   return `<article class="ask"><div class="oq"><h3>${esc(t.m)}</h3><div class="mute">${esc(t.d)}, ${sai?'saída':'entrada'}</div>${t.r?`<p class="dec"><b>O cliente respondeu:</b> ${esc(resposta(t))}</p>`:`<p>${esc(t.w)}</p>`}</div>
-  <div class="razonete"><div>${sai?escolha:banco}</div><div>${sai?banco:escolha}</div></div>
-  <div class="acoes"><button class="pri" data-a="ok" data-t="${t.i}">Confirmar</button><button data-a="out" data-t="${t.i}">Descartar</button></div></article>`}).join('')}</section>
+  <div class="razonete${t.sp?' div':''}"><div>${sai?escolha:banco}</div><div>${sai?banco:escolha}</div></div>
+  <div class="acoes"><button class="pri" data-a="ok" data-t="${t.i}">Confirmar</button><button data-a="split" data-t="${t.i}">${t.sp?'Não dividir':'Dividir'}</button><button data-a="out" data-t="${t.i}">Descartar</button></div></article>`}).join('')}</section>
  <section class="st"><div class="row sp"><h2>Já classificados</h2><div style="flex:0 1 300px"><input type="search" id="q" name="busca" autocomplete="off" placeholder="Ex.: energia…" aria-label="Buscar lançamento"></div></div><div id="done">${done(c,'')}</div></section>`}
-function done(c,q){q=q.toLowerCase();const l=c.tx.filter(t=>t.s!=='ask'&&(t.m+' '+(AC[t.a]||'')).toLowerCase().includes(q));
- return l.length?`<table class="stack zebra"><thead><tr><th>Data</th><th>Descrição</th><th>Conta</th><th class="r">Valor</th><th></th></tr></thead><tbody>${l.map(t=>`<tr><td data-l="Data">${esc(t.d)}</td><td data-l="Descrição">${esc(t.m)}<div class="small mute">${esc(t.w)}</div></td><td data-l="Conta">${t.s==='out'?'Descartado':esc(t.a+' '+AC[t.a])}</td><td data-l="Valor" class="r">${t.v<0?'−':'+'} ${brl(t.v)}</td><td data-l="Mudar"><button class="txt" data-a="re" data-t="${t.i}">Rever</button></td></tr>`).join('')}</tbody></table>`:'<p class="mute">Nenhum lançamento encontrado.</p>'}
+function done(c,q){q=q.toLowerCase();const l=c.tx.filter(t=>t.s!=='ask'&&(t.m+' '+(t.s==='out'?'':contas(t).join(' '))).toLowerCase().includes(q));
+ return l.length?`<table class="stack zebra"><thead><tr><th>Data</th><th>Descrição</th><th>Conta</th><th class="r">Valor</th><th></th></tr></thead><tbody>${l.map(t=>`<tr><td data-l="Data">${esc(t.d)}</td><td data-l="Descrição">${esc(t.m)}<div class="small mute">${esc(t.w)}</div></td><td data-l="Conta">${t.s==='out'?'Descartado':contas(t).map(esc).join('<br>')}</td><td data-l="Valor" class="r">${t.v<0?'−':'+'} ${brl(t.v)}</td><td data-l="Mudar"><button class="txt" data-a="re" data-t="${t.i}">Rever</button></td></tr>`).join('')}</tbody></table>`:'<p class="mute">Nenhum lançamento encontrado.</p>'}
 
 const cel=s=>String(s).replace(/[;"\r\n]+/g,' ').replace(/^[=+\-@\s]+/,'');
-const csv=c=>['Data;ContaDebito;ContaCredito;Valor;Historico',...live(c).map(t=>[t.d,t.v<0?t.a:BANK,t.v<0?BANK:t.a,Math.abs(t.v).toFixed(2).replace('.',','),cel(t.m)].join(';'))].join('\r\n');
+const csv=c=>['Data;ContaDebito;ContaCredito;Valor;Historico',...live(c).flatMap(t=>partes(t).map(([a,v])=>[t.d,t.v<0?a:BANK,t.v<0?BANK:a,v.toFixed(2).replace('.',','),cel(t.m)].join(';')))].join('\r\n');
 const fname=c=>'lancamentos-'+c.n.toLowerCase().normalize('NFD').replace(/[^a-z ]/g,'').replace(/ +/g,'-')+'-'+live(c)[0].d.slice(3).split('/').reverse().join('-')+'.csv';
 let dl=null;
 function exportar(c){const q=asks(c).length,l=live(c),f=miss(c);
  if(!l.length)return `<div class="zone"><h2>Nada para exportar ainda</h2><p>Primeiro leia o extrato do cliente.</p><div><a class="btn pri" href="#c${c.id}-documentos">Ir para documentos</a></div></div>`;
  if(q)return `<div class="zone"><h2>${pl(q,'dúvida impede','dúvidas impedem')} a exportação</h2><p>O arquivo só sai quando todo lançamento tem conta definida.</p><div><a class="btn pri" href="#c${c.id}-revisao">Decidir agora</a></div></div>`;
- return `<div class="two"><section class="st"><h2>${pl(l.length,'lançamento pronto','lançamentos prontos')}</h2><p>${brl(l.filter(t=>t.v>0).reduce((s,t)=>s+t.v,0))} em entradas e ${brl(l.filter(t=>t.v<0).reduce((s,t)=>s+t.v,0))} em saídas, contra a conta ${BANK} Banco conta movimento.</p>${f.length?`<p class="warn">Atenção: ainda falta ${esc(f.map(d=>d.n.toLowerCase()).join(', '))}.</p>`:''}<div class="row">${dl?'<button class="pri" data-a="save">Baixar CSV</button>':''}<button class="${dl?'':'pri'}" data-a="copycsv">Copiar CSV</button></div></section>
+ return `<div class="two"><section class="st"><h2>${pl(l.length,'lançamento pronto','lançamentos prontos')}</h2><p>${brl(l.filter(t=>t.v>0).reduce((s,t)=>s+t.v,0))} em entradas e ${brl(l.filter(t=>t.v<0).reduce((s,t)=>s+t.v,0))} em saídas, contra a conta ${BANK} Banco conta movimento.${l.some(t=>t.p)?` Com as divisões, o arquivo tem ${l.reduce((s,t)=>s+partes(t).length,0)} linhas.`:''}</p>${f.length?`<p class="warn">Atenção: ainda falta ${esc(f.map(d=>d.n.toLowerCase()).join(', '))}.</p>`:''}<div class="row">${dl?'<button class="pri" data-a="save">Baixar CSV</button>':''}<button class="${dl?'':'pri'}" data-a="copycsv">Copiar CSV</button></div></section>
  <section class="zone"><h2>Para entrar no Questor</h2><p>O Questor lê o CSV junto com um arquivo de layout .NLI. A ordem das colunas abaixo é uma proposta e precisa ser acertada com esse layout antes do uso real. Os códigos de conta também são fictícios.</p></section></div><pre tabindex="0">${esc(csv(c))}</pre>`}
 
 const T={documentos,revisao,exportar};let cur=null;
@@ -184,18 +193,27 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  if(a==='copycsv')return copy(csv(c));
  if(a==='save'){try{await dl.save({filename:fname(c),data:csv(c)})}catch{toast('O arquivo não foi baixado. Use Copiar CSV.')}return}
  if(a==='demo')return load(c,readOfx(DEMO),false);
- if(a==='re'){mark();t.s='ask';t.w='Você pediu para rever este lançamento.';save();draw();return toast('Voltou para a lista de dúvidas.',1)}
- if(a==='out'){mark();t.s='out';t.w='Descartado por você. Não vai para o arquivo.';save();draw();return toast('Lançamento descartado.',1)}
+ if(a==='split'){mark();if(t.sp)delete t.sp;else t.sp=[{a:t.a||'',v:''},{a:'',v:''}];save();draw();return $(t.sp?`#p${t.i}-0`:'#s'+t.i).focus({preventScroll:true})}
+ if(a==='mais'||a==='menos'){mark();if(a==='mais'){const f=resto(t);t.sp.push({a:'',v:f>0?(f/100).toFixed(2).replace('.',','):''})}else t.sp.splice(b.dataset.k,1);save();draw();return $(`#p${t.i}-${a==='mais'?t.sp.length-1:0}`).focus({preventScroll:true})}
+ if(a==='ok'&&t.sp){const k=t.sp.findIndex(p=>!p.a||!(cents(p.v)>0)),f=resto(t),er=$('#e'+t.i);
+  if(k>=0){er.textContent=t.sp[k].a?'Informe o valor, como 50,00.':'Escolha a conta desta parte.';return $(`#${t.sp[k].a?'v':'p'}${t.i}-${k}`).focus()}
+  if(f){er.textContent=`As partes precisam somar ${brl(t.v)}. ${falta(t)}.`;return $(`#v${t.i}-${t.sp.length-1}`).focus()}
+  mark();t.p=t.sp.map(p=>[+p.a,cents(p.v)/100]);delete t.sp;t.a='';t.s='ok';t.w=`Dividido por você em ${t.p.length} partes.${t.r?` O cliente respondeu: ${resposta(t)}`:''}`;save();draw();return toast('Divisão confirmada.',1)}
+ if(a==='re'){mark();if(t.p){t.sp=t.p.map(([a,v])=>({a,v:v.toFixed(2).replace('.',',')}));delete t.p}t.s='ask';t.w='Você pediu para rever este lançamento.';save();draw();return toast('Voltou para a lista de dúvidas.',1)}
+ if(a==='out'){mark();delete t.sp;t.s='out';t.w='Descartado por você. Não vai para o arquivo.';save();draw();return toast('Lançamento descartado.',1)}
  if(a==='ok'){const v=+$('#s'+t.i).value;if(!v){const x=$('#s'+t.i);x.setAttribute('aria-invalid','true');$('#e'+t.i).textContent='Escolha a conta para confirmar.';x.focus();return}
   mark();const k=key(t.m,t.v),r=c.rules[k],fresh=!r;t.a=v;t.s='ok';t.w=t.r?`Decidido por você. O cliente respondeu: ${resposta(t)}`:'Decidido por você.';
   c.rules[k]=[v,(r&&r[0]===v?r[1]:0)+1,r&&r[0]===v?r[2]:Math.abs(t.v)];let n=0;
   if(fresh)for(const o of asks(c))if(key(o.m,o.v)===k){const z=classify(c,o);if(z.s==='auto'){o.a=v;o.s='ok';o.w='Mesma decisão que você tomou em outro igual.';n++}}
   save();draw();toast(n?`Confirmado, e aplicado a mais ${n} igual${n>1?'is':''}.`:'Confirmado.',1);const f=app.querySelector('.ask select');if(f)f.focus({preventScroll:true})}
 });
-document.addEventListener('change',async e=>{const fs=e.target.closest('fieldset[data-g]');if(fs){const t=rascunho(fs);$('#eresp').textContent='';if(e.target.type==='file'){fs.querySelector('.anexo span').textContent=t.dr.f;fs.querySelector('.anexo label').textContent='Trocar recibo'}return}
+document.addEventListener('change',async e=>{if(e.target.dataset.pa){const[i,k]=e.target.dataset.pa.split('-');cur.tx.find(x=>x.i==i).sp[k].a=+e.target.value||'';$('#e'+i).textContent='';return save()}
+ const fs=e.target.closest('fieldset[data-g]');if(fs){const t=rascunho(fs);$('#eresp').textContent='';if(e.target.type==='file'){fs.querySelector('.anexo span').textContent=t.dr.f;fs.querySelector('.anexo label').textContent='Trocar recibo'}return}
  if(e.target.dataset.t){const t=cur.tx.find(x=>x.i==e.target.dataset.t);t.a=+e.target.value||'';e.target.removeAttribute('aria-invalid');$('#e'+t.i).textContent='';save()}
  if(e.target.id==='ofx'&&e.target.files[0]){const c=cur,b=await e.target.files[0].arrayBuffer();let s;try{s=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{s=new TextDecoder('windows-1252').decode(b)}load(c,readOfx(s),true)}});
-document.addEventListener('input',e=>{if(e.target.id==='q')$('#done').innerHTML=done(cur,e.target.value)});
+document.addEventListener('input',e=>{if(e.target.id==='min'){const v=+e.target.value;if(v>0&&v<=60){minutos=v;try{localStorage.setItem('confere-min',v)}catch{}$('#ganho').textContent=tempo($('#ganho').dataset.n)}return}
+ if(e.target.dataset.pv){const[i,k]=e.target.dataset.pv.split('-'),t=cur.tx.find(x=>x.i==i);t.sp[k].v=e.target.value;$('#e'+i).textContent='';$('#falta'+i).textContent=falta(t);save();return}
+ if(e.target.id==='q')$('#done').innerHTML=done(cur,e.target.value)});
 addEventListener('hashchange',()=>{draw();scrollTo(0,0)});
 draw();
 // Download: usa o recurso do visualizador quando existir; em um site comum, o do navegador.

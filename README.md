@@ -11,6 +11,8 @@ Protótipo de um site para escritórios de contabilidade fecharem o mês com men
 - **Revisão:** classifica pelo histórico do cliente e separa só os casos duvidosos.
 - **Pergunta ao cliente:** monta a mensagem sobre lançamentos sem identificação.
 - **Tela do cliente:** o cliente explica cada movimento pelo celular, e a resposta vira sugestão de conta para o contador confirmar. Simulada no mesmo navegador.
+- **Divisão:** reparte um lançamento entre várias contas, como principal e juros.
+- **Resultado do mês:** mostra quanto foi classificado sozinho e estima o tempo poupado.
 - **Exportação:** gera um CSV de lançamentos.
 
 ## Como abrir
